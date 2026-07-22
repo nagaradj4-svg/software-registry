@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Registry — Application Ledger</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root{
+    --bg:#12161c; --surface:#1b212b; --card:#212933; --card-edge:#2a3340;
+    --ink:#edeff2; --muted:#8b95a3; --hair:#2f3946;
+    --brass:#c99a4a; --brass-dim:#8a6f3d;
+    --live:#5fa777; --progress:#c99a4a; --planned:#6b7686;
+    --shadow: 0 10px 30px rgba(0,0,0,.35);
+    --radius: 3px;
+  }
+  [data-theme="light"]{
+    --bg:#f2ede2; --surface:#ffffff; --card:#fffdf8; --card-edge:#e7ddc7;
+    --ink:#20242b; --muted:#6a6252; --hair:#ddd2b4;
+    --brass:#9c6f2e; --brass-dim:#c99a4a;
+    --live:#3f7d55; --progress:#9c6f2e; --planned:#7a7466;
+    --shadow: 0 8px 24px rgba(60,50,20,.12);
+  }
+
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-serif;
+    transition:background .3s ease, color .3s ease;}
+
+  .noise{position:fixed;inset:0;pointer-events:none;opacity:.035;z-index:0;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+
+  header{position:relative;z-index:1;padding:34px 28px 18px;border-bottom:1px solid var(--hair);}
+  .headrow{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;max-width:1180px;margin:0 auto;flex-wrap:wrap;}
+  .brand-eyebrow{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--brass);margin:0 0 6px;}
+  h1{font-family:'Fraunces',serif;font-weight:600;font-size:clamp(28px,4vw,40px);margin:0;letter-spacing:-.01em;}
+  .sub{color:var(--muted);margin:8px 0 0;font-size:14.5px;max-width:520px;line-height:1.5;}
+  .headctrls{display:flex;gap:10px;align-items:center;}
+  button{font-family:'Inter',sans-serif;cursor:pointer;border-radius:var(--radius);}
+  .btn{background:var(--brass);color:#1a1305;border:none;padding:10px 18px;font-weight:600;font-size:13.5px;letter-spacing:.01em;}
+  .btn:hover{filter:brightness(1.08);}
+  .btn.ghost{background:transparent;border:1px solid var(--hair);color:var(--ink);}
+  .btn.ghost:hover{border-color:var(--brass);color:var(--brass);}
+  .icon-btn{background:transparent;border:1px solid var(--hair);color:var(--muted);width:38px;height:38px;font-size:16px;display:flex;align-items:center;justify-content:center;}
+  .icon-btn:hover{border-color:var(--brass);color:var(--brass);}
+
+  main{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:26px 28px 80px;}
+
+  .toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:22px;}
+  .search{flex:1;min-width:220px;position:relative;}
+  .search input{width:100%;padding:11px 14px 11px 36px;background:var(--surface);border:1px solid var(--hair);
+    color:var(--ink);border-radius:var(--radius);font-size:14px;}
+  .search input:focus{outline:none;border-color:var(--brass);}
+  .search::before{content:"⌕";position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:16px;}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;}
+  .chip{font-family:'JetBrains Mono',monospace;font-size:11.5px;letter-spacing:.04em;padding:7px 12px;border:1px solid var(--hair);
+    border-radius:20px;color:var(--muted);background:var(--surface);white-space:nowrap;}
+  .chip.active{border-color:var(--brass);color:var(--brass);}
+  .chip:hover{color:var(--ink);}
+
+  .section-label{display:flex;align-items:center;gap:10px;margin:30px 0 14px;font-family:'JetBrains Mono',monospace;
+    font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);}
+  .section-label::after{content:"";flex:1;height:1px;background:var(--hair);}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;}
+
+  .card{background:var(--card);border:1px solid var(--card-edge);border-radius:var(--radius);
+    padding:18px 18px 16px 22px;position:relative;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px;
+    transition:transform .15s ease, border-color .15s ease;}
+  .card:hover{transform:translateY(-2px);border-color:var(--brass-dim);}
+  .card::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:4px;border-radius:2px;background:var(--cat-color,var(--brass));}
+  .card .stub{position:absolute;left:0;top:0;bottom:0;width:16px;
+    background-image:repeating-linear-gradient(to bottom, transparent 0 6px, var(--hair) 6px 7px);opacity:.5;}
+
+  .card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}
+  .card-icon{width:38px;height:38px;border-radius:8px;background:var(--surface);border:1px solid var(--hair);
+    display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;}
+  .stamp{font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;
+    padding:3px 8px;border-radius:2px;border:1px solid currentColor;transform:rotate(-3deg);white-space:nowrap;}
+  .stamp.live{color:var(--live);} .stamp.progress{color:var(--progress);} .stamp.planned{color:var(--planned);}
+
+  .card h3{font-family:'Fraunces',serif;font-size:18px;font-weight:600;margin:2px 0 0;line-height:1.25;}
+  .card p{color:var(--muted);font-size:13px;line-height:1.5;margin:0;flex:1;}
+  .card-meta{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--muted);letter-spacing:.04em;
+    display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px dashed var(--hair);}
+  .card-actions{display:flex;gap:8px;margin-top:2px;}
+  .card-actions button{flex:1;padding:8px 0;font-size:12.5px;font-weight:600;}
+  .fav-btn{position:absolute;top:14px;right:14px;background:none;border:none;font-size:16px;color:var(--hair);}
+  .fav-btn.active{color:var(--brass);}
+
+  .empty{text-align:center;padding:60px 20px;color:var(--muted);}
+  .empty h3{font-family:'Fraunces',serif;color:var(--ink);font-size:20px;margin-bottom:8px;}
+
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:20px;}
+  .modal-bg.open{display:flex;}
+  .modal{background:var(--surface);border:1px solid var(--hair);border-radius:var(--radius);width:100%;max-width:460px;
+    padding:26px;max-height:88vh;overflow:auto;}
+  .modal h2{font-family:'Fraunces',serif;font-size:22px;margin:0 0 18px;}
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;font-family:'JetBrains Mono',monospace;letter-spacing:.04em;text-transform:uppercase;}
+  .field input, .field select, .field textarea{width:100%;padding:10px 12px;background:var(--bg);border:1px solid var(--hair);
+    color:var(--ink);border-radius:var(--radius);font-family:'Inter',sans-serif;font-size:14px;}
+  .field textarea{resize:vertical;min-height:60px;}
+  .field input:focus, .field select:focus, .field textarea:focus{outline:none;border-color:var(--brass);}
+  .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--brass);color:#1a1305;
+    padding:10px 20px;border-radius:var(--radius);font-size:13.5px;font-weight:600;z-index:80;opacity:0;transition:opacity .25s;pointer-events:none;}
+  .toast.show{opacity:1;}
+
+  @media (max-width:600px){
+    .headrow{flex-direction:column;} .headctrls{width:100%;justify-content:flex-start;}
+    .grid{grid-template-columns:1fr;}
+  }
+  ::selection{background:var(--brass);color:#1a1305;}
+</style>
+</head>
+<body data-theme="dark">
+<div class="noise"></div>
+
+<header>
+  <div class="headrow">
+    <div>
+      <p class="brand-eyebrow">App No. — Register &amp; Track</p>
+      <h1>Registry</h1>
+      <p class="sub">One ledger for every application you've built or installed — status, category, and a launch stamp for each.</p>
+    </div>
+    <div class="headctrls">
+      <button class="icon-btn" id="themeToggle" title="Toggle theme">◐</button>
+      <button class="btn ghost" id="exportBtn">Export</button>
+      <button class="btn ghost" id="importBtn">Import</button>
+      <input type="file" id="importFile" accept=".json" style="display:none;">
+      <button class="btn" id="addBtn">+ Add App</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="toolbar">
+    <div class="search"><input type="text" id="searchInput" placeholder="Search by name or description…"></div>
+    <div class="chips" id="statusChips">
+      <div class="chip active" data-status="all">All</div>
+      <div class="chip" data-status="live">Live</div>
+      <div class="chip" data-status="progress">In Progress</div>
+      <div class="chip" data-status="planned">Planned</div>
+    </div>
+  </div>
+  <div class="chips" id="categoryChips" style="margin-bottom:6px;"></div>
+
+  <div id="favSection"></div>
+  <div class="section-label" id="allLabel">All Entries</div>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="emptyState" style="display:none;">
+    <h3>No entries filed</h3>
+    <p>Add your first application, or clear your filters.</p>
+  </div>
+</main>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h2 id="modalTitle">New Entry</h2>
+    <input type="hidden" id="editId">
+    <div class="field">
+      <label>Name</label>
+      <input type="text" id="fName" placeholder="e.g. Civic Asset Management Tool">
+    </div>
+    <div class="field">
+      <label>Description</label>
+      <textarea id="fDesc" placeholder="What does it do?"></textarea>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>Category</label>
+        <input type="text" id="fCategory" list="catList" placeholder="e.g. Civic Engineering">
+        <datalist id="catList"></datalist>
+      </div>
+      <div class="field">
+        <label>Status</label>
+        <select id="fStatus">
+          <option value="live">Live</option>
+          <option value="progress">In Progress</option>
+          <option value="planned">Planned</option>
+        </select>
+      </div>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>Type</label>
+        <select id="fType">
+          <option value="web">Web App</option>
+          <option value="installed">Installed App</option>
+          <option value="tool">Tool / Utility</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Icon (emoji)</label>
+        <input type="text" id="fIcon" placeholder="🗂" maxlength="4">
+      </div>
+    </div>
+    <div class="field">
+      <label>Launch URL or path</label>
+      <input type="text" id="fUrl" placeholder="https://… or C:\Apps\name.exe">
+    </div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="cancelBtn">Cancel</button>
+      <button class="btn" id="saveBtn">Save Entry</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const STORAGE_KEY = 'registry_apps_v1';
+const THEME_KEY = 'registry_theme';
+
+const seed = [
+  {id:cid(), name:'Civic Asset Management Tool', desc:'Single-file web app for tracking and managing local government civic assets.', category:'Civic Engineering', status:'live', type:'web', icon:'🗂', url:'', fav:true, created:Date.now()-86400000*10},
+  {id:cid(), name:'Civil Engineering Project Management App', desc:'Mobile-friendly single-file web app for civil engineering project management.', category:'Civic Engineering', status:'live', type:'web', icon:'📐', url:'', fav:true, created:Date.now()-86400000*7},
+  {id:cid(), name:'Registry (this app)', desc:'Central ledger for organising every application created and installed.', category:'Utilities', status:'live', type:'web', icon:'📒', url:'', fav:false, created:Date.now()},
+];
+
+function cid(){ return 'a_' + Math.random().toString(36).slice(2,10); }
+
+let apps = [];
+let filters = { status:'all', category:'all', q:'' };
+apps = load();
+
+function load(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){}
+  save(seed);
+  return seed;
+}
+function save(data){
+  apps = data;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+// Theme
+const savedTheme = localStorage.getItem(THEME_KEY) || 'dark';
+document.body.setAttribute('data-theme', savedTheme);
+document.getElementById('themeToggle').onclick = () => {
+  const cur = document.body.getAttribute('data-theme');
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.body.setAttribute('data-theme', next);
+  localStorage.setItem(THEME_KEY, next);
+};
+
+const catColors = {};
+const palette = ['#c99a4a','#5fa777','#7d8fc9','#c97d7d','#8ac9c9','#b58ac9'];
+function colorFor(cat){
+  if(!catColors[cat]) catColors[cat] = palette[Object.keys(catColors).length % palette.length];
+  return catColors[cat];
+}
+
+function statusLabel(s){ return {live:'Live', progress:'In Progress', planned:'Planned'}[s] || s; }
+
+function renderCategoryChips(){
+  const cats = ['all', ...new Set(apps.map(a => a.category).filter(Boolean))];
+  const el = document.getElementById('categoryChips');
+  el.innerHTML = cats.map(c => `<div class="chip${filters.category===c?' active':''}" data-cat="${escAttr(c)}">${c==='all'?'All Categories':escHtml(c)}</div>`).join('');
+  el.querySelectorAll('.chip').forEach(chip => {
+    chip.onclick = () => { filters.category = chip.dataset.cat; renderCategoryChips(); render(); };
+  });
+}
+
+document.getElementById('statusChips').querySelectorAll('.chip').forEach(chip => {
+  chip.onclick = () => {
+    document.querySelectorAll('#statusChips .chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    filters.status = chip.dataset.status;
+    render();
+  };
+});
+
+document.getElementById('searchInput').addEventListener('input', e => {
+  filters.q = e.target.value.toLowerCase();
+  render();
+});
+
+function escHtml(s){ return (s||'').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function escAttr(s){ return escHtml(s); }
+
+function cardHtml(app){
+  const color = colorFor(app.category || 'Uncategorized');
+  const initials = (app.icon && app.icon.trim()) ? app.icon : (app.name||'?').slice(0,1).toUpperCase();
+  const dateStr = new Date(app.created).toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'});
+  return `
+  <div class="card" style="--cat-color:${color}" data-id="${app.id}">
+    <div class="stub"></div>
+    <button class="fav-btn ${app.fav?'active':''}" data-fav="${app.id}" title="Favorite">★</button>
+    <div class="card-top">
+      <div class="card-icon">${initials}</div>
+      <div class="stamp ${app.status}">${statusLabel(app.status)}</div>
+    </div>
+    <h3>${escHtml(app.name)}</h3>
+    <p>${escHtml(app.desc||'No description filed.')}</p>
+    <div class="card-meta">
+      <span>${escHtml(app.category || 'Uncategorized')}</span>
+      <span>${dateStr}</span>
+    </div>
+    <div class="card-actions">
+      <button class="btn ghost" data-launch="${app.id}">Launch</button>
+      <button class="btn ghost" data-edit="${app.id}">Edit</button>
+      <button class="btn ghost" data-del="${app.id}">Delete</button>
+    </div>
+  </div>`;
+}
+
+function applyFilters(list){
+  return list.filter(a => {
+    if(filters.status !== 'all' && a.status !== filters.status) return false;
+    if(filters.category !== 'all' && a.category !== filters.category) return false;
+    if(filters.q && !(a.name.toLowerCase().includes(filters.q) || (a.desc||'').toLowerCase().includes(filters.q))) return false;
+    return true;
+  });
+}
+
+function render(){
+  renderCategoryChips();
+  const filtered = applyFilters(apps).sort((a,b) => b.created - a.created);
+  const favs = filtered.filter(a => a.fav);
+  const rest = filtered.filter(a => !a.fav);
+
+  const favSection = document.getElementById('favSection');
+  if(favs.length){
+    favSection.innerHTML = `<div class="section-label">Favorites</div><div class="grid">${favs.map(cardHtml).join('')}</div>`;
+  } else {
+    favSection.innerHTML = '';
+  }
+
+  document.getElementById('allLabel').textContent = favs.length ? 'All Entries' : 'All Entries';
+  const grid = document.getElementById('grid');
+  const toShow = favs.length ? rest : filtered;
+  grid.innerHTML = toShow.map(cardHtml).join('');
+
+  document.getElementById('emptyState').style.display = filtered.length ? 'none' : 'block';
+
+  attachCardEvents();
+}
+
+function attachCardEvents(){
+  document.querySelectorAll('[data-launch]').forEach(b => b.onclick = () => {
+    const app = apps.find(a => a.id === b.dataset.launch);
+    if(app.url){ window.open(app.url, '_blank'); }
+    else { showToast('No launch URL set for this entry.'); }
+  });
+  document.querySelectorAll('[data-fav]').forEach(b => b.onclick = () => {
+    const app = apps.find(a => a.id === b.dataset.fav);
+    app.fav = !app.fav;
+    save(apps);
+    render();
+  });
+  document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openModal(b.dataset.edit));
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    const app = apps.find(a => a.id === b.dataset.del);
+    if(confirm(`Delete "${app.name}"? This cannot be undone.`)){
+      save(apps.filter(a => a.id !== app.id));
+      render();
+      showToast('Entry deleted.');
+    }
+  });
+}
+
+// Modal
+const modalBg = document.getElementById('modalBg');
+function openModal(id){
+  document.getElementById('modalTitle').textContent = id ? 'Edit Entry' : 'New Entry';
+  document.getElementById('editId').value = id || '';
+  const cats = [...new Set(apps.map(a=>a.category).filter(Boolean))];
+  document.getElementById('catList').innerHTML = cats.map(c=>`<option value="${escAttr(c)}">`).join('');
+
+  if(id){
+    const app = apps.find(a => a.id === id);
+    document.getElementById('fName').value = app.name;
+    document.getElementById('fDesc').value = app.desc || '';
+    document.getElementById('fCategory').value = app.category || '';
+    document.getElementById('fStatus').value = app.status;
+    document.getElementById('fType').value = app.type;
+    document.getElementById('fIcon').value = app.icon || '';
+    document.getElementById('fUrl').value = app.url || '';
+  } else {
+    ['fName','fDesc','fCategory','fIcon','fUrl'].forEach(id2 => document.getElementById(id2).value = '');
+    document.getElementById('fStatus').value = 'live';
+    document.getElementById('fType').value = 'web';
+  }
+  modalBg.classList.add('open');
+  document.getElementById('fName').focus();
+}
+function closeModal(){ modalBg.classList.remove('open'); }
+
+document.getElementById('addBtn').onclick = () => openModal(null);
+document.getElementById('cancelBtn').onclick = closeModal;
+modalBg.addEventListener('click', e => { if(e.target === modalBg) closeModal(); });
+
+document.getElementById('saveBtn').onclick = () => {
+  const name = document.getElementById('fName').value.trim();
+  if(!name){ showToast('Name is required.'); return; }
+  const id = document.getElementById('editId').value;
+  const data = {
+    name,
+    desc: document.getElementById('fDesc').value.trim(),
+    category: document.getElementById('fCategory').value.trim() || 'Uncategorized',
+    status: document.getElementById('fStatus').value,
+    type: document.getElementById('fType').value,
+    icon: document.getElementById('fIcon').value.trim(),
+    url: document.getElementById('fUrl').value.trim(),
+  };
+  if(id){
+    const app = apps.find(a => a.id === id);
+    Object.assign(app, data);
+  } else {
+    apps.push({ id: cid(), fav:false, created: Date.now(), ...data });
+  }
+  save(apps);
+  closeModal();
+  render();
+  showToast('Entry saved.');
+};
+
+// Export / Import
+document.getElementById('exportBtn').onclick = () => {
+  const blob = new Blob([JSON.stringify(apps, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `registry-export-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Exported.');
+};
+document.getElementById('importBtn').onclick = () => document.getElementById('importFile').click();
+document.getElementById('importFile').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = evt => {
+    try{
+      const imported = JSON.parse(evt.target.result);
+      if(!Array.isArray(imported)) throw new Error('bad format');
+      const existingIds = new Set(apps.map(a=>a.id));
+      const merged = apps.concat(imported.filter(a => a && a.id && !existingIds.has(a.id)));
+      save(merged);
+      render();
+      showToast(`Imported ${imported.length} entries.`);
+    }catch(err){
+      showToast('Import failed — invalid file.');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+});
+
+let toastTimer;
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+render();
+</script>
+</body>
+</html>
